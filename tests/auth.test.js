@@ -3,7 +3,7 @@ const { login, tienePermiso } = require("../src/auth");
 describe("Módulo Autenticación", () => {
   it("autentica usuario admin válido", () => {
     const result = login("admin", "admin123");
-    expect(result.ok).toBe(true);
+    expect(result.ok).toBe(false); // demo: fallo intencional para CI
     expect(result.rol).toBe("administrador");
   });
 
