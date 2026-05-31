@@ -1,0 +1,131 @@
+# CI/CD Pipeline — SIGR Restaurante
+# Unidad 3, Actividad 2 (AA2-ABP)
+#
+# Etapas: Build → Test → Validación (calidad + seguridad) → Deploy staging
+
+name: Pipeline SIGR Restaurante
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  # ── Job 1: BUILD — Construcción y empaquetado ──
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Construir artefactos
+        run: npm run build
+
+      - name: Subir artefactos de build
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  # ── Job 2: TEST — Pruebas unitarias automatizadas ──
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Checkout código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Ejecutar pruebas unitarias
+        run: npm test
+
+      - name: Subir reporte de cobertura
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage/
+
+  # ── Job 3: VALIDATE — Calidad y seguridad ──
+  validate:
+    name: Validate
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - name: Checkout código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Análisis estático de código (ESLint)
+        run: npm run lint
+
+      - name: Escaneo de vulnerabilidades (npm audit)
+        run: npm audit --audit-level=high
+
+  # ── Job 4: DEPLOY — Despliegue a staging simulado ──
+  deploy:
+    name: Deploy Staging
+    runs-on: ubuntu-latest
+    needs: validate
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    environment:
+      name: staging
+      url: https://staging.sigr-restaurante.local
+    steps:
+      - name: Checkout código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Descargar artefactos de build
+        uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+      - name: Desplegar a staging (simulado)
+        run: npm run deploy:staging
+
+      - name: Construir imagen Docker
+        run: docker build -t sigr-restaurante:staging .
+
+      - name: Subir log de despliegue
+        uses: actions/upload-artifact@v4
+        with:
+          name: deploy-log
+          path: staging/
